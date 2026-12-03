@@ -39,6 +39,8 @@ let latest = 0
 
 let knownHidden: boolean | undefined
 
+let settling: readonly Timer[] = []
+
 export function register(on: On, options: PluginOptions): void {
   const awareness = Awareness.awarenessOf(options)
   let glyphs: Glyphs.GlyphSet = Glyphs.PILL_GLYPHS
@@ -95,12 +97,10 @@ export function register(on: On, options: PluginOptions): void {
     },
   )
 
-  on('session.measure', async ($, e, next) => {
+  on('session.measure', { changed: 'context' }, async ($, e, next) => {
     const result = await next(e)
 
-    if (e.changed.includes('context')) {
-      await measure($, e.context)
-    }
+    await measure($, e.context)
 
     return result
   })
@@ -142,15 +142,19 @@ export function register(on: On, options: PluginOptions): void {
     return next(e)
   })
 
-  on('config.set', { key: 'autoCompact' }, ($, e, next) => {
-    settle($)
+  on(
+    'config.set',
+    { key: ['autoCompact', 'autoCompactWindow', 'model'] },
+    ($, e, next) => {
+      settle($)
 
-    return next(e)
-  })
+      return next(e)
+    },
+  )
 
   on(
     'command.run',
-    { command: ['autocompact', 'model'] },
+    { command: ['autocompact', 'compact', 'model'] },
     async ($, e, next) => {
       const result = await next(e)
 
@@ -324,9 +328,13 @@ async function follow($: EngineInterface, usage: TurnUsage): Promise<void> {
 
 function settle($: EngineInterface): void {
   try {
-    for (const ms of Limits.SETTLE_DELAYS_MS) {
-      $.clock.after(ms, () => void measure($))
+    for (const timer of settling) {
+      timer.cancel()
     }
+
+    settling = Limits.SETTLE_DELAYS_MS.map(ms =>
+      $.clock.after(ms, () => void measure($)),
+    )
   } catch (error) {
     $.ui.log(Names.readingFailedTextOf(messageOf(error)), { to: 'debug' })
   }
