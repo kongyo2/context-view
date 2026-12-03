@@ -1,9 +1,9 @@
 import type { ConfigSetInput } from 'claude-code'
 
-export const AUTO_COMPACT_OFF: ConfigSetInput = {
-  key: 'autoCompact',
-  value: false,
-  previous: true,
-  provider: { plugin: 'engine', tier: 'core' },
-  origin: { kind: 'composer' },
-}
+import { configOf } from './config-of.js'
+
+export const AUTO_COMPACT_OFF: ConfigSetInput = configOf(
+  'autoCompact',
+  false,
+  true,
+)

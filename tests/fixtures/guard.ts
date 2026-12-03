@@ -5,5 +5,6 @@ export const GUARD: Plugin = {
   tier: 'prepend',
   register: on => {
     on('classic.*', ($, e, next) => next.to(e, 'append'))
+    on('session.compact', ($, e, next) => next.to(e, 'append'))
   },
 }

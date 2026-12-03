@@ -1,1 +1,1 @@
-export const SURFACES = ['terminal', 'desktop'] as const
+export const SURFACES = ['terminal', 'desktop', 'vscode'] as const

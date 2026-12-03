@@ -12,6 +12,12 @@ const CALM_LINE =
   '▰'.repeat(3) +
   '  42% · 84.1k/200k tokens · 82.9k until auto-compact'
 
+const CAPPED_LINE =
+  '▰'.repeat(8) +
+  '▱'.repeat(4) +
+  '▰'.repeat(8) +
+  '  42% · 84.1k/200k tokens · 32.9k until auto-compact'
+
 const percentOf = async (ui: {
   findAll: (query: { type: 'Text'; text: RegExp }) => Promise<FoundElement[]>
 }) =>
@@ -121,7 +127,7 @@ describe('register', () => {
     await $.session.measure({
       ...Fixtures.measureOf(134_400),
       rateLimits: [{ kind: 'five_hour', percentUsed: 12 }],
-      changed: ['rateLimits'],
+      changed: ['rateLimits', 'cost', 'promptCache'],
     })
 
     expect(world.asked.length, 'no reading was taken').toBe(asked)
@@ -659,6 +665,67 @@ describe('register', () => {
     await ui.unmount()
   })
 
+  test('the auto-compact window row of /config is read once it lands', async ($, on) => {
+    const world = Fixtures.startsSession(on, 84_100)
+
+    await $.session.start(Fixtures.SESSION)
+
+    const ui = await $.ui.mount({ ...Fixtures.bandAt(), surface: 'terminal' })
+
+    expect(
+      await $.config.set(Fixtures.WINDOW_ROW),
+      "the row is the engine's",
+    ).toEqual({ value: '150000' })
+
+    world.usage = Fixtures.usageOf(84_100, { limit: 150_000 })
+
+    expect(Fixtures.textOf(await ui.drawn())).toBe(CALM_LINE)
+
+    await world.clock.advance(Fixtures.FIRST_READING_MS)
+
+    expect(Fixtures.textOf(await ui.drawn())).toBe(CAPPED_LINE)
+
+    await ui.unmount()
+  })
+
+  test('the model row of /config is read once the engine has moved to the new window', async ($, on) => {
+    const world = Fixtures.startsSession(on, 84_100)
+
+    await $.session.start(Fixtures.SESSION)
+
+    const ui = await $.ui.mount({ ...Fixtures.bandAt(), surface: 'terminal' })
+
+    await $.config.set(Fixtures.MODEL_ROW)
+    world.usage = Fixtures.usageOf(84_100, { window: 1_000_000 })
+
+    expect(
+      await percentOf(ui),
+      'the engine moves to the new model after the hook',
+    ).toEqual(['42%'])
+
+    await world.clock.advance(Fixtures.FIRST_READING_MS)
+
+    expect(await percentOf(ui)).toEqual(['8%'])
+
+    await ui.unmount()
+  })
+
+  test('a change several hooks hear, as /model is, is settled once', async ($, on) => {
+    const world = Fixtures.startsSession(on, 84_100)
+
+    await $.session.start(Fixtures.SESSION)
+
+    const readings = readingsOf(world)
+
+    await $.config.set(Fixtures.MODEL_ROW)
+    await $.classic.PostModelSwitch(Fixtures.MODEL_SWITCH)
+    await $.command.run(Fixtures.commandOf('model', 'claude-test-wide'))
+
+    await world.clock.advance(Fixtures.SETTLED_MS)
+
+    expect(readingsOf(world) - readings, 'three readings, not nine').toBe(3)
+  })
+
   test('/autocompact capping the window is read once it lands, the meter spanning the whole window', async ($, on) => {
     const world = Fixtures.startsSession(on, 84_100)
 
@@ -677,17 +744,12 @@ describe('register', () => {
 
     await world.clock.advance(Fixtures.FIRST_READING_MS)
 
-    expect(Fixtures.textOf(await ui.drawn())).toBe(
-      '▰'.repeat(8) +
-        '▱'.repeat(4) +
-        '▰'.repeat(8) +
-        '  42% · 84.1k/200k tokens · 32.9k until auto-compact',
-    )
+    expect(Fixtures.textOf(await ui.drawn())).toBe(CAPPED_LINE)
 
     await ui.unmount()
   })
 
-  test('a rewound conversation, which no event announces, is read within two seconds', async ($, on) => {
+  test('a rewound conversation, which the band hooks no event for, is read within two seconds', async ($, on) => {
     const world = Fixtures.startsSession(on, 160_000)
 
     await $.session.start(Fixtures.SESSION)
@@ -777,8 +839,22 @@ describe('register', () => {
     await ui.unmount()
   })
 
+  test('the row keeps what lies beneath it, which is the mods after it where they share one drawing', async ($, on) => {
+    Fixtures.startsSession(on, 84_100)
+
+    await $.session.start(Fixtures.SESSION)
+
+    for (const surface of Fixtures.SURFACES) {
+      const ui = await $.ui.mount({ ...Fixtures.bandAt(), surface })
+
+      expect(await ui.keepsBeneath(), surface).toBe(true)
+
+      await ui.unmount()
+    }
+  })
+
   test(
-    'the band keeps what the mods after it draw there, on every surface',
+    "another mod's row stands with the band's own on every surface, and alone while the band is hidden",
     { plugins: [Fixtures.NOTE_MOD] },
     async ($, on) => {
       Fixtures.startsSession(on, 84_100)
@@ -801,7 +877,7 @@ describe('register', () => {
 
       expect(
         Fixtures.textOf(await ui.drawn()),
-        'hidden, the band is the other mods',
+        "hidden, the band is the other mod's",
       ).toBe(Fixtures.NOTE_TEXT)
 
       await ui.unmount()
@@ -843,6 +919,38 @@ describe('register', () => {
   )
 
   test(
+    'where the guard holds a compaction back, /compact is read once it lands',
+    { plugins: [Fixtures.GUARD] },
+    async ($, on) => {
+      const world = Fixtures.startsSession(on, 160_000)
+
+      await $.session.start(Fixtures.SESSION)
+
+      const ui = await $.ui.mount({ ...Fixtures.bandAt(), surface: 'terminal' })
+      const readings = readingsOf(world)
+
+      await $.session.compact(Fixtures.compactOf('manual'))
+      await world.clock.advance(Fixtures.SETTLED_MS)
+
+      expect(readingsOf(world), 'the guard held the event back').toBe(readings)
+
+      await $.command.run(Fixtures.commandOf('compact'))
+      world.usage = Fixtures.usageOf(undefined, { estimate: 15_900 })
+
+      expect(
+        await percentOf(ui),
+        'the engine lands it only after the command returns',
+      ).toEqual(['80%'])
+
+      await world.clock.advance(Fixtures.FIRST_READING_MS)
+
+      expect(await percentOf(ui)).toEqual(['~8%'])
+
+      await ui.unmount()
+    },
+  )
+
+  test(
     'where the guard holds PostModelSwitch back, /model is read once it lands',
     { plugins: [Fixtures.GUARD] },
     async ($, on) => {
@@ -878,7 +986,7 @@ describe('register', () => {
     }
 
     world.modelSwitch = { additionalContext: ['from a PostModelSwitch hook'] }
-    world.refusals.config = 'auto-compact is set by policy'
+    world.refusals.config = 'set by policy'
 
     await $.session.start(Fixtures.SESSION)
 
@@ -893,15 +1001,22 @@ describe('register', () => {
       world.modelSwitch,
     )
 
-    expect(await $.config.set(Fixtures.AUTO_COMPACT_OFF)).toEqual({
-      deny: 'auto-compact is set by policy',
-    })
+    for (const row of [
+      Fixtures.AUTO_COMPACT_OFF,
+      Fixtures.WINDOW_ROW,
+      Fixtures.MODEL_ROW,
+    ]) {
+      expect(await $.config.set(row), row.key).toEqual({
+        deny: 'set by policy',
+      })
+    }
 
     for (const command of [
       'clear',
       'resume',
       'branch',
       'autocompact',
+      'compact',
       'model',
     ]) {
       expect(await $.command.run(Fixtures.commandOf(command)), command).toEqual(

@@ -1,8 +1,8 @@
 {
   "name": "context-view",
   "displayName": "Context View",
-  "version": "0.4.0",
-  "description": "The context window as one row above the prompt, drawn the way Claude Code draws its own meters: the context's cells, the percentage used, the tokens over the window, and the tokens left before auto-compact. /context-view hides and shows it. With the awareness option on, Claude itself reads the same figures in a line after your prompts and its tool results, from the point you set, such as 400k tokens.",
+  "version": "0.5.0",
+  "description": "The context window as one row above the prompt, drawn the way Claude Code draws its own meters: the context's cells, the percentage used, the tokens over the window, and the tokens left before auto-compact. /context-view hides and shows it. With the awareness option on, Claude itself reads the same figures in a line after your prompts and its tool results, from the point you set, such as 200k tokens.",
   "author": {
     "name": "kongyo2"
   },
@@ -24,7 +24,7 @@
     "awarenessFrom": {
       "type": "number",
       "title": "Tell Claude from (tokens held)",
-      "description": "Claude is told once its context holds this many tokens, such as 400000. 0 leaves this out; with this and the next one both 0, Claude is told from the start.",
+      "description": "Claude is told once its context holds this many tokens, such as 200000. A count auto-compact runs before, as 400000 is under a 400k auto-compact window, never tells it. 0 leaves this out; with this and the next one both 0, Claude is told from the start.",
       "default": 0,
       "min": 0
     },
