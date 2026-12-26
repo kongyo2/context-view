@@ -7,13 +7,14 @@ export function meterOf(
   fill: ContextViewFill,
   cells: number,
 ): Cell[] {
-  const scale = Math.max(1, window.window)
-  const threshold = Math.max(0, window.limit - window.buffer)
-  const reserved = Math.max(0, scale - threshold)
+  const scale = Math.max(1, window.limit)
 
   const reserve =
-    reserved > 0
-      ? Math.min(cells, Math.max(1, Math.round((reserved / scale) * cells)))
+    window.buffer > 0
+      ? Math.min(
+          cells,
+          Math.max(1, Math.round((window.buffer / scale) * cells)),
+        )
       : 0
 
   const exact = (Math.max(0, fill.tokens) / scale) * cells

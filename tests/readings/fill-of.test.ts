@@ -6,19 +6,10 @@ import Fixtures from '../fixtures'
 tier('user')
 
 describe('fill-of', () => {
-  test("the engine's tokens and percentage", () => {
+  test("the engine's tokens; its percentage, over the model's whole window, is left", () => {
     expect(
-      Readings.fillOf({ window: 200_000, tokens: 84_100, percent: 42 }),
-    ).toEqual({ tokens: 84_100, percent: 42, isEstimate: false, output: 0 })
-  })
-
-  test('a percentage the engine left out is figured from the tokens', () => {
-    expect(Readings.fillOf({ window: 200_000, tokens: 84_100 })).toEqual({
-      tokens: 84_100,
-      percent: 42,
-      isEstimate: false,
-      output: 0,
-    })
+      Readings.fillOf({ window: 1_000_000, tokens: 84_100, percent: 8 }),
+    ).toEqual({ tokens: 84_100, isEstimate: false, output: 0 })
   })
 
   test("what the last response wrote, from the breakdown's record of it", () => {
@@ -41,7 +32,7 @@ describe('fill-of', () => {
         ...context,
         breakdown: { ...context.breakdown, totalTokens: 90_000 },
       }),
-    ).toEqual({ tokens: 84_100, percent: 42, isEstimate: false, output: 0 })
+    ).toEqual({ tokens: 84_100, isEstimate: false, output: 0 })
   })
 
   test("before the window's first response, the breakdown's estimate, marked as one", () => {
@@ -49,7 +40,6 @@ describe('fill-of', () => {
 
     expect(Readings.fillOf(context)).toEqual({
       tokens: 15_900,
-      percent: 8,
       isEstimate: true,
     })
   })

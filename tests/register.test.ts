@@ -13,10 +13,10 @@ const CALM_LINE =
   '  42% · 84.1k/200k tokens · 82.9k until auto-compact'
 
 const CAPPED_LINE =
-  '▰'.repeat(8) +
-  '▱'.repeat(4) +
-  '▰'.repeat(8) +
-  '  42% · 84.1k/200k tokens · 32.9k until auto-compact'
+  '▰'.repeat(11) +
+  '▱'.repeat(5) +
+  '▰'.repeat(4) +
+  '  56% · 84.1k/150k tokens · 32.9k until auto-compact'
 
 const percentOf = async (ui: {
   findAll: (query: { type: 'Text'; text: RegExp }) => Promise<FoundElement[]>
@@ -297,22 +297,106 @@ describe('register', () => {
     await ui.unmount()
   })
 
-  test("a request over a capped window counts over the model's window", async ($, on) => {
-    const world = Fixtures.startsSession(on, 84_100)
+  test("the figures count over the window auto-compact runs at, not the model's, whoever gives them", async ($, on) => {
+    const world = Fixtures.startsSession(on)
 
-    Fixtures.answersSteps(on, () => 100_000)
+    Fixtures.answersSteps(on, () => 200_000)
 
-    world.usage = Fixtures.usageOf(84_100, { limit: 150_000 })
+    world.usage = Fixtures.usageOf(100_000, {
+      window: Fixtures.WIDE_WINDOW_TOKENS,
+      limit: Fixtures.AUTO_WINDOW_TOKENS,
+    })
 
     await $.session.start(Fixtures.SESSION)
 
     const ui = await $.ui.mount({ ...Fixtures.bandAt(), surface: 'terminal' })
 
+    expect(await percentOf(ui), 'a reading').toEqual(['25%'])
+
     await Fixtures.readToEnd($.turn.step(Fixtures.stepOf()))
 
-    expect(await percentOf(ui)).toEqual(['50%'])
+    expect(await percentOf(ui), 'a request').toEqual(['50%'])
+
+    await $.session.measure(
+      Fixtures.measureOf(300_000, Fixtures.WIDE_WINDOW_TOKENS),
+    )
+
+    expect(await percentOf(ui), 'a measurement').toEqual(['75%'])
 
     await ui.unmount()
+  })
+
+  test("a turn's first request reads the window again before its response lands, as Claude Code settles auto-compact's with a session's first prompt", async ($, on) => {
+    const world = Fixtures.startsSession(on)
+    let land = () => {}
+
+    const landed = new Promise<void>(resolve => {
+      land = resolve
+    })
+
+    Fixtures.answersSteps(
+      on,
+      () => 40_000,
+      500,
+      () => [],
+      landed,
+    )
+
+    world.usage = Fixtures.usageOf(undefined, {
+      estimate: 17_900,
+      window: Fixtures.WIDE_WINDOW_TOKENS,
+    })
+
+    await $.session.start(Fixtures.SESSION)
+
+    const ui = await $.ui.mount({ ...Fixtures.bandAt(), surface: 'terminal' })
+
+    expect(
+      Fixtures.textOf(await ui.drawn()),
+      "the engine's word before the first prompt",
+    ).toContain('~2% · ~17.9k/1m tokens · ~949.1k until auto-compact')
+
+    const step = $.turn.step(Fixtures.stepOf())
+
+    await step.next()
+
+    world.usage = Fixtures.usageOf(undefined, {
+      estimate: 19_200,
+      window: Fixtures.WIDE_WINDOW_TOKENS,
+      limit: Fixtures.AUTO_WINDOW_TOKENS,
+    })
+
+    await world.clock.advance(Fixtures.FIRST_READING_MS)
+
+    expect(
+      Fixtures.textOf(await ui.drawn()),
+      'the response still pending',
+    ).toContain('~5% · ~19.2k/400k tokens · ~347.8k until auto-compact')
+
+    land()
+    await Fixtures.readToEnd(step)
+
+    expect(Fixtures.textOf(await ui.drawn())).toContain(
+      '10% · 40k/400k tokens · 326.5k until auto-compact',
+    )
+
+    await ui.unmount()
+  })
+
+  test("a turn's later requests, and a subagent's, read no window", async ($, on) => {
+    const world = Fixtures.startsSession(on, 84_100)
+
+    Fixtures.answersSteps(on, () => 84_100)
+
+    await $.session.start(Fixtures.SESSION)
+
+    const readings = readingsOf(world)
+
+    await Fixtures.readToEnd($.turn.step(Fixtures.stepOf(undefined, 1)))
+    await Fixtures.readToEnd($.turn.step(Fixtures.stepOf('agent-1')))
+    await world.clock.advance(Fixtures.SETTLED_MS)
+
+    expect(readingsOf(world), 'no reading was taken').toBe(readings)
   })
 
   test('/context-view hides the band, keeps the choice, and shows it again', async ($, on) => {
@@ -726,7 +810,7 @@ describe('register', () => {
     expect(readingsOf(world) - readings, 'three readings, not nine').toBe(3)
   })
 
-  test('/autocompact capping the window is read once it lands, the meter spanning the whole window', async ($, on) => {
+  test('/autocompact capping the window is read once it lands, the row counting against it', async ($, on) => {
     const world = Fixtures.startsSession(on, 84_100)
 
     await $.session.start(Fixtures.SESSION)
@@ -778,7 +862,7 @@ describe('register', () => {
 
     const ui = await $.ui.mount({ ...Fixtures.bandAt(), surface: 'terminal' })
 
-    await Fixtures.readToEnd($.turn.step(Fixtures.stepOf()))
+    await Fixtures.readToEnd($.turn.step(Fixtures.stepOf(undefined, 1)))
 
     expect(await percentOf(ui)).toEqual(['60%'])
 
@@ -799,10 +883,51 @@ describe('register', () => {
     const asked = world.asked.length
     const readings = readingsOf(world)
 
-    await world.clock.advance(Fixtures.RECHECK_MS * 3)
+    await world.clock.advance(Fixtures.WINDOW_RECHECK_MS - 1)
 
     expect(readingsOf(world), 'no reading was taken').toBe(readings)
-    expect(world.asked.length - asked, 'one plain read a check').toBe(3)
+    expect(world.asked.length - asked, 'one plain read a check').toBe(4)
+
+    await world.clock.advance(1)
+
+    expect(
+      readingsOf(world) - readings,
+      'the fifth check asks for the breakdown, and no reading follows it',
+    ).toBe(1)
+
+    expect(world.asked.length - asked).toBe(5)
+  })
+
+  test("a window that moves with no event and no new figure, as managed settings' can under a running session, is read within ten seconds", async ($, on) => {
+    const world = Fixtures.startsSession(on)
+
+    world.usage = Fixtures.usageOf(200_000, {
+      window: Fixtures.WIDE_WINDOW_TOKENS,
+      limit: Fixtures.AUTO_WINDOW_TOKENS,
+    })
+
+    await $.session.start(Fixtures.SESSION)
+
+    const ui = await $.ui.mount({ ...Fixtures.bandAt(), surface: 'terminal' })
+
+    world.usage = Fixtures.usageOf(200_000, {
+      window: Fixtures.WIDE_WINDOW_TOKENS,
+      limit: 300_000,
+    })
+
+    await world.clock.advance(Fixtures.WINDOW_RECHECK_MS - 1)
+
+    expect(Fixtures.textOf(await ui.drawn()), 'nothing said so').toContain(
+      '50% · 200k/400k tokens · 167k until auto-compact',
+    )
+
+    await world.clock.advance(1)
+
+    expect(Fixtures.textOf(await ui.drawn())).toContain(
+      '67% · 200k/300k tokens · 67k until auto-compact',
+    )
+
+    await ui.unmount()
   })
 
   test('where compaction waits for the API to refuse a full window, the band counts down to its end', async ($, on) => {
@@ -1344,6 +1469,42 @@ describe('register', () => {
 
       expect(await contextAt(20_000), 'shrunk').toEqual([
         noteOf('20k/200k tokens (10%); 147k until auto-compact'),
+      ])
+    },
+  )
+
+  test(
+    "in a session's first turn Claude's tool results carry the window its first prompt settled",
+    { options: { awareness: true } },
+    async ($, on) => {
+      const world = Fixtures.startsSession(on)
+
+      Fixtures.answersSteps(on, () => 40_000, 500)
+
+      world.usage = Fixtures.usageOf(undefined, {
+        estimate: 17_900,
+        window: Fixtures.WIDE_WINDOW_TOKENS,
+      })
+
+      await $.session.start(Fixtures.SESSION)
+      await $.prompt.submit(Fixtures.promptOf())
+
+      const step = $.turn.step(Fixtures.stepOf())
+
+      await step.next()
+
+      world.usage = Fixtures.usageOf(undefined, {
+        estimate: 19_200,
+        window: Fixtures.WIDE_WINDOW_TOKENS,
+        limit: Fixtures.AUTO_WINDOW_TOKENS,
+      })
+
+      await world.clock.advance(Fixtures.FIRST_READING_MS)
+      await Fixtures.readToEnd(step)
+
+      expect((await $.tool.call(Fixtures.TOOL_USE)).context).toEqual([
+        'context-view: your context holds 40k/400k tokens (10%); ' +
+          '326.5k until auto-compact',
       ])
     },
   )

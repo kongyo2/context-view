@@ -1,6 +1,8 @@
 import type { SessionContextUsage } from 'claude-code'
 
 import type { ContextViewFill, ContextViewWindow } from '../../types'
+import { isSameWindow } from './is-same-window.js'
+import { windowOf } from './window-of.js'
 
 export function isOutdated(
   context: SessionContextUsage,
@@ -8,6 +10,10 @@ export function isOutdated(
   fill: ContextViewFill | null,
 ): boolean {
   if (!window || window.window !== context.window) {
+    return true
+  }
+
+  if (context.breakdown && !isSameWindow(window, windowOf(context))) {
     return true
   }
 

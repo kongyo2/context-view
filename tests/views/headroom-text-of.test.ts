@@ -40,14 +40,8 @@ describe('headroom-text-of', () => {
   })
 
   test('a capped window counts down to its own threshold', () => {
-    const capped = { ...Fixtures.WINDOW, window: 1_000_000, limit: 150_000 }
-
     expect(
-      Views.headroomTextOf(capped, {
-        tokens: 33_800,
-        percent: 3,
-        isEstimate: false,
-      }),
-    ).toBe('83.2k until auto-compact')
+      Views.headroomTextOf(Fixtures.AUTO_WINDOW, Fixtures.fillAt(33_400)),
+    ).toBe('333.6k until auto-compact')
   })
 })

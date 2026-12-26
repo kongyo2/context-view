@@ -9,9 +9,12 @@ joined by Claude Code's byline separator.
 
     ▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▰▰▰  42% · 84.1k/200k tokens · 82.9k until auto-compact
 
+The window is the one auto-compact runs at, as `/context` and the status
+line count it, which can be smaller than the model's.
+
 The row is for you. With the `awareness` option on, Claude itself reads
-the same figures, as one line after your prompts and its tool results,
-from the point you set, such as 200k tokens: see
+the same figures, as one line with your prompts and after its tool
+results, from the point you set, such as 200k tokens: see
 [Telling Claude](#telling-claude).
 
 The row follows the session after every main-thread turn and after every
@@ -19,15 +22,24 @@ request of a running turn, so it moves while a long turn works; a
 subagent's requests are left out. It reads the window again whenever the
 window itself moves: after `/clear`, a resume or a branch, a compaction
 (`/compact`, auto-compact, or a plugin's), a model switch (`/model`, the
-picker, the Model row of `/config`, a fallback), and a change to
-auto-compact (`/autocompact`, or the `/config` rows that turn it on and off
-and size its window). The engine can land those after the hook that sees
+picker, the Model row of `/config`, a fallback), a change to auto-compact
+(`/autocompact`, or the `/config` rows that turn it on and off and size its
+window), and as each turn's first request leaves, since it is with a
+session's first prompt that Claude Code settles the window its default,
+`auto`, stands for. The engine can land those after the hook that sees
 them has returned, so the row reads them a tenth of a second later, and
 twice more after that for a busy machine; a change several hooks hear, as
-`/model` is, is read those three times and no more. Every two seconds it
-also compares the engine's live figures with its reading, without asking
-for a breakdown, so a change the module hooks no event for, such as a
-rewound conversation, shows within two seconds.
+`/model` is, is read those three times and no more.
+
+Every two seconds the row also compares the engine's live figures with its
+reading, without asking for a breakdown, so a change the module hooks no
+event for, such as a rewound conversation, shows within two seconds. Every
+fifth of those checks does ask for one, since nothing else says which
+window auto-compact runs at, so a window that moves with no event shows
+within ten seconds: one that managed settings change while the session
+runs (from Claude Code 2.1.352), one that Claude Code raises for a
+conversation whose tools and instructions fill much of it, or auto-compact
+turned off in a settings file rather than in `/config`.
 
 A request in which Claude consulted the advisor is read differently. The
 API runs the advisor inside that one request, the main model reading the
@@ -45,6 +57,10 @@ Claude Code marks an approximation; here on a 1M window that compacts only
 at its end:
 
     ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▰  ~3% · ~33.4k/1m tokens · ~933.6k until auto-compact
+
+A 1M model left at `auto` can draw this way too, until a session's first
+prompt: up to then the engine answers a mod with the model's whole window,
+though `/context` already names the 400k that `auto` stands for.
 
 `/context-view` hides the row and shows it again, at once even while a
 turn runs, leaving `Context view hidden` or `Context view shown` in the
@@ -70,25 +86,25 @@ headroom counts down to the window's end.
 
     ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱  80% · 160k/200k tokens · 40k until auto-compact
 
-With auto-compact off, the reserve is the room Claude Code keeps for a
-reply and for a manual `/compact`, and the headroom counts down to where it
-stops sending requests (`92.9k before the limit`), then asks for
-`run /compact to continue` as Claude Code's own line does.
+The meter spans the window auto-compact runs at, the tokens are over it,
+and the percentage is of it, as `/context` counts and, from Claude Code
+2.1.336, the status line's `used_percentage`. From Claude Code 2.1.334 that
+window is 400k tokens for a current 1M model, until `/autocompact 1m` or
+the Auto-compact window row of `/config` sets another:
 
-The meter spans the model's whole window, as the percentage and the tokens
-do. Where the window compaction measures against is smaller than the
-model's, everything past its threshold is reserve, so the meter shows how
-little of a large window is left before auto-compact runs. From Claude Code
-2.1.334 that is how a current 1M model draws in most sessions: its
-auto-compact window is 400k tokens by default, until `/autocompact 1m` or
-the Auto-compact window row of `/config` sets another.
-
-    ▱▱▱▱▱▱▱▰▰▰▰▰▰▰▰▰▰▰▰▰  ~3% · ~33.4k/1m tokens · ~333.6k until auto-compact
+    ▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▰▰  ~8% · ~33.4k/400k tokens · ~333.6k until auto-compact
 
 A window set smaller still (`/autocompact 150000`, or `autoCompactWindow`)
-leaves less:
+fills sooner:
 
-    ▱▱▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰  ~3% · ~33.9k/1m tokens · ~83.1k until auto-compact
+    ▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▰▰▰▰  ~23% · ~33.9k/150k tokens · ~83.1k until auto-compact
+
+With auto-compact off, the row counts against the model's whole window, as
+the status line does, whatever window is set for auto-compact. The reserve
+is then the room Claude Code keeps for a reply and for a manual `/compact`,
+and the headroom counts down to where it stops sending requests (`92.9k
+before the limit`), then asks for `run /compact to continue` as Claude
+Code's own line does.
 
 The row starts at the prompt's text column, where the hints under the
 prompt start, and runs to the end of the columns Claude Code gives the
@@ -109,18 +125,19 @@ one draw stays below the row.
 
 Counts print as Claude Code prints them (`84.1k`, `200k`, `1m`). The
 percentage is the status line's: the last response's input tokens over
-the model's window. Claude Code's own `context used` line, which it shows
-instead of a countdown where compaction waits for the API, counts against
-the window less the room it keeps for a reply, so it reads higher
-(`89% context used` where the row reads 80%). The threshold and the
-reserve come from the breakdown `/context` draws, estimated locally with
-no request sent; where no breakdown answers, the 33k Claude Code usually
-keeps stands in. A reading the engine cannot give, a command it will not
+the window, to the nearest whole. Before Claude Code 2.1.336 the status
+line counted over the model's whole window, so there it reads lower than
+the row and `/context` wherever auto-compact's window is smaller. Claude
+Code's own `context used` line, which it shows instead of a countdown
+where compaction waits for the API, counts against the window less the
+room it keeps for a reply, so it reads higher (`89% context used` where
+the row reads 80%). The threshold and the reserve come from the breakdown
+`/context` draws, estimated locally with no request sent; where no
+breakdown answers, the model's window and the 33k Claude Code usually
+keeps stand in. A reading the engine cannot give, a command it will not
 register, and a choice it cannot save go to the debug log (`claude
 --debug`) under the plugin's name, and the row keeps its last reading. A
-choice the store cannot read back leaves the row as it was. A change to
-`autoCompactEnabled` made by editing a settings file, rather than in
-`/config`, shows after the next turn.
+choice the store cannot read back leaves the row as it was.
 
 Where Claude Code's built-in guard runs, with managed settings or a Team
 or Enterprise plan, the settings-hook events (`classic.*`) and
@@ -141,13 +158,13 @@ Claude reads none of the row. With the `awareness` option on, it reads
 the same figures as one line of its own, so it knows how much room is
 left before auto-compact and can plan its work around it:
 
-    context-view: your context holds 212.3k/1m tokens (21%); 154.7k until auto-compact
+    context-view: your context holds 212.3k/400k tokens (53%); 154.7k until auto-compact
 
-The line follows each prompt you send, and the results of Claude's own
-tool calls while a turn runs, once the context has reached the point the
-options set. After a prompt it is there every time; after a tool result
-only when the context has grown by `awarenessStep` since Claude was
-last told, when the row changes colour, or when the context has shrunk, as
+The line goes with each prompt you send, and after the results of Claude's
+own tool calls while a turn runs, once the context has reached the point
+the options set. With a prompt it is there every time; after a tool result
+only when the context has grown by `awarenessStep` since Claude was last
+told, when the row changes colour, or when the context has shrunk, as
 after a compaction, so a turn of many small calls carries a handful of
 lines, not one a call. Results that land together, from one request,
 carry it once, and a reload of the module, as turning the option on again
@@ -155,12 +172,14 @@ in `/config` makes, starts afresh: the next tool result tells Claude
 again. Its figures are the row's: an estimate is marked `~`, past the
 threshold the line ends `auto-compact next`, and with auto-compact off it
 says so and counts down to the limit (`auto-compact off, 92.9k before the
-limit`). A subagent's tool results, a call another plugin makes, and a
-call that was refused carry nothing, and nothing is added before the
-first reading. The line does not depend on the row: it is there while the
-row is hidden too.
+limit`). A session's first prompt can carry the model's whole window, as
+the row shows it until that prompt is sent; the next tool result tells
+Claude the window it settled. A subagent's tool results, a call another
+plugin makes, and a call that was refused carry nothing, and nothing is
+added before the first reading. The line does not depend on the row: it is
+there while the row is hidden too.
 
-The line is added after the prompt or the tool result, as a settings
+The line is added with the prompt or after the tool result, as a settings
 hook's context is, and is never changed afterwards. The system prompt and
 everything before the line stay as they were, so the prompt cache keeps
 matching.
@@ -209,28 +228,28 @@ passes its event on and hands back what Claude Code, and any settings hook
 or mod after it, answered, unchanged: no prompt, tool call, permission,
 setting, command, compaction or first message of a session is rewritten,
 answered, refused or added to. With `awareness` on, one thing more: the
-line for Claude is added after a prompt or a tool result, after whatever
-else was added there, while the prompt, the call and its result stay as
-they were. The hooks listed below that sit on a settings-hook event, or on
-an event that is also the name of a call on `$`, say so, and what each
-does there.
+line for Claude is added with a prompt or after a tool result, after
+whatever else was added there, while the prompt, the call and its result
+stay as they were. The hooks listed below that sit on a settings-hook
+event, or on an event that is also the name of a call on `$`, say so, and
+what each does there.
 
 ## What it hooks
 
 | event | what the hook does |
 | --- | --- |
-| `session.start` | Registers `/context-view`; once the session is up, reads which marks the terminal draws the meter with, copies the person's choice from the store, takes the first reading, and starts the check of the engine's live figures every two seconds. Hands back the start's own answer. |
+| `session.start` | Registers `/context-view`; once the session is up, reads which marks the terminal draws the meter with, copies the person's choice from the store, takes the first reading, and starts the check of the engine's live figures every two seconds, the window auto-compact runs at with every fifth. Hands back the start's own answer. |
 | `classic.SessionStart` of `clear`, `resume`, `fork` | Copies the choice again and takes a reading, as those reset `$.state`, and reads again once a resumed session has been swapped in. A settings-hook event, and the hook changes nothing in it: it passes the event on with `return next(e)`, so the SessionStart hooks in your settings run as they would without the mod, and what they answer (context for Claude, a session title, the session's first message, paths to watch) reaches the session as they wrote it. |
 | `classic.PostModelSwitch` | Reads the new model's window once the engine has moved to it. A settings-hook event, and the hook changes nothing in it: it passes the event on with `return next(e)`, so the PostModelSwitch hooks in your settings run, and the context they add reaches Claude, as without the mod. |
 | `session.measure` of `context` | After a main-thread turn whose context moved: takes a reading, the fill from the figures the engine pushed. A measurement that moved another unit alone, the rate limits, the cost or the prompt cache, does not reach the hook. |
-| `turn.step` | After each request of the main loop: the input tokens it was answered over are the fill at that moment; for a request in which the API ran a tool of its own (the advisor), whose usage is the loop's sum, the engine's own figure instead. The response streams through as it came and is handed back unchanged. |
+| `turn.step` | As the first request of a main-loop turn leaves: reads the window again, since Claude Code settles the one `auto` stands for with a session's first prompt. After each request of the main loop: the input tokens it was answered over are the fill at that moment; for a request in which the API ran a tool of its own (the advisor), whose usage is the loop's sum, the engine's own figure instead. The response streams through as it came and is handed back unchanged. |
 | `session.compact` of `manual`, `auto`, `plugin` | After a compaction of the main window that stands (not one computed ahead of time, a subagent's, or one vetoed): reads the window once the engine has landed it. The event is also the call `$.session.compact`, so the hook sees a compaction whoever asks for it, `/compact`, auto-compact or another plugin; it never skips, rewrites or answers one, and hands back what Claude Code answered. Where the built-in guard holds the event back, `/compact` is followed through its command, below. |
 | `config.set` of `autoCompact`, `autoCompactWindow`, `model` | Reads the window once `/config` has turned auto-compact on or off, sized its window (the row Claude Code 2.1.334 added), or switched the model, as `/model` with a name also does through that row. The event is also the call `$.config.set`, so the hook sees those three rows change whoever changes them; it passes the change on with `return next(e)` and hands back what Claude Code answered, a refusal included. |
 | `command.run` of `clear`, `resume`, `branch` | Passes the command on, then copies the choice again and reads the window, as the `classic.SessionStart` hook does where the guard holds that event back. The event is also the call `$.command.run`, so the hook sees these three commands whoever runs them, you or another plugin; it never answers or rewrites one, and hands back Claude Code's own result. |
 | `command.run` of `autocompact`, `compact`, `model` | Passes the command on, then reads the window it set or compacted. As above, it sees these commands whoever runs them, never answers or rewrites one, and hands back Claude Code's own result. |
 | `command.run` of `context-view` | Answers the plugin's own command: hides or shows the row as asked, keeps the choice in the store, and says which. |
 | `ui.render` of `AbovePrompt` | Draws the plugin's row of the band, over what lies beneath it: nothing from Claude Code 2.1.323, where each mod has a row of its own, and before that what the mods after it draw. Passes while a survey holds the band, while the row is hidden, and while there is nothing to draw. |
-| `prompt.submit` | Hooked only with `awareness` on and `awarenessAt` other than `tool-results`. Once the options say Claude is told, adds the line after the prompt, after any context another hook added, and passes the prompt on as typed; Claude reads the line, and you never see it. |
+| `prompt.submit` | Hooked only with `awareness` on and `awarenessAt` other than `tool-results`. Once the options say Claude is told, adds the line to what Claude reads with the prompt, after any context another hook added, and passes the prompt on as typed; you never see the line. |
 | `tool.call` | Hooked only with `awareness` on and `awarenessAt` other than `prompts`. Lets the call run, then, for a call Claude made in the main conversation that was not refused, adds the line after the result when it is due, and hands back the result otherwise as Claude Code answered it. The event is also the call `$.tool.call`, and a call another plugin makes gets nothing, as no line reaches Claude from it. |
 
 ## What it calls on `$`
@@ -239,8 +258,9 @@ does there.
 `clock.every` (the check of the live figures), `command.register`,
 `env.get` (`TERM` and `TERM_PROGRAM`, once a load, to tell Ghostty),
 `session.usage` (with `breakdown: 'summary'`, estimated locally; the plain
-figures where that fails), `state.get`, `state.set`, `store.get`,
-`store.set`, `ui.log` (to the debug log alone) and `ui.resolve`.
+figures for the check every two seconds, and where that fails),
+`state.get`, `state.set`, `store.get`, `store.set`, `ui.log` (to the debug
+log alone) and `ui.resolve`.
 
 ## What it reads and sends
 
@@ -262,7 +282,7 @@ The row appears above the prompt as soon as the session is up: the
 estimate in a new session, the restored figure in a resumed one. To try
 the line for Claude, turn on `Tell Claude its context` in `/config`; for a
 plugin loaded this way the options are kept under `pluginConfigs` as
-`context-view`. Claude Code 2.1.290 or later; tested on 2.1.335.
+`context-view`. Claude Code 2.1.290 or later; tested on 2.1.358.
 
 ## Install
 
@@ -272,9 +292,12 @@ This repository is its own marketplace. In a Claude Code session:
 /plugin install context-view --marketplace kongyo2/context-view
 ```
 
-Answer `y` to add the marketplace, then pick a scope; the options screen
-that follows can be left as it is, `awareness` staying off until you turn
-it on. Or in three steps:
+Typed at the prompt on Claude Code 2.1.339 or later, that adds the
+marketplace and installs the plugin for you in every project, asking
+nothing. Pasted, or on an earlier version, it asks for `y` to add the
+marketplace and then for a scope. The row appears at once, and `awareness`
+stays off until you turn it on. Or a step at a time, the last of them
+needed only before 2.1.339:
 
 ```text
 /plugin marketplace add kongyo2/context-view
@@ -289,10 +312,11 @@ it on. Or in three steps:
 Each file under `tests/` covers the file of its name under `hooks/`.
 `tests/register.test.ts` drives the module through a session's events (the
 start, the estimate before the first response, measurements, a running
-turn's requests and their replies, a request that consulted the advisor
-and one whose figure lands late, `/clear`, a resume, a branch, compactions
-of each kind, a model switch, the three rows of `/config` and
-`/autocompact`, a change several hooks hear, a rewind, a reading that
+turn's requests and their replies, the window a session's first prompt
+settles, a request that consulted the advisor and one whose figure lands
+late, `/clear`, a resume, a branch, compactions of each kind, a model
+switch, the three rows of `/config` and `/autocompact`, a change several
+hooks hear, a rewind, a window that moves with no event, a reading that
 resolves late, `/context-view` and its words, a survey, another mod's row
 and what lies beneath this one's, the built-in guard holding back the
 settings-hook events and a compaction, what each hook hands back, failed
@@ -301,10 +325,10 @@ Code, and through prompts and tool results with `awareness` off and on
 (from 400k tokens of a 1M window that compacts only at its end, within 50k
 of auto-compact, the step, the row's colours, a shrunk context, results
 that land together, a reload, after prompts or tool results alone, a
-refused call, auto-compact off, an estimate, no reading);
-`tests/views/band.test.ts` reads the drawn row at each width and level, as
-an estimate, and over a capped window, and `tests/awareness/` reads the
-options and the line for Claude.
+refused call, a session's first turn, auto-compact off, an estimate, no
+reading); `tests/views/band.test.ts` reads the drawn row at each width and
+level, as an estimate, and over a window smaller than the model's, and
+`tests/awareness/` reads the options and the line for Claude.
 
     claude plugin validate --strict .claude-plugin/plugin.json
 

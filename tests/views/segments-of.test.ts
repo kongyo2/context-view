@@ -35,14 +35,28 @@ describe('segments-of', () => {
   })
 
   test('a window of a million prints as Claude Code prints it', () => {
-    const wide = { ...Fixtures.WINDOW, window: 1_000_000, limit: 1_000_000 }
-
     expect(
-      Views.segmentsOf(wide, {
-        tokens: 250_000,
-        percent: 25,
-        isEstimate: false,
-      })[1]?.text,
+      Views.segmentsOf(Fixtures.WIDE_WINDOW, Fixtures.fillAt(250_000))[1]?.text,
     ).toBe('250k/1m tokens')
+  })
+
+  test("over the window auto-compact runs at, as /context and the status line count, not the model's", () => {
+    expect(
+      Views.segmentsOf(Fixtures.AUTO_WINDOW, Fixtures.fillAt(200_000)),
+    ).toEqual([
+      { text: '50%', isDim: false },
+      { text: '200k/400k tokens', isDim: true },
+      { text: '167k until auto-compact', isDim: true },
+    ])
+  })
+
+  test('past the end of its window the percentage stands at 100, as the status line holds it', () => {
+    expect(
+      Views.segmentsOf(Fixtures.AUTO_WINDOW, Fixtures.fillAt(420_000)),
+    ).toEqual([
+      { text: '100%', isDim: false },
+      { text: '420k/400k tokens', isDim: true },
+      { text: 'auto-compact next', isDim: false },
+    ])
   })
 })

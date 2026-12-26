@@ -2,6 +2,7 @@ import type { On } from 'claude-code'
 import { mock } from 'claude-code/testing'
 
 import { EMPTY_DRAWING } from './empty-drawing.js'
+import { plainOf } from './plain-of.js'
 import { SUMMARY } from './summary.js'
 import { usageOf } from './usage-of.js'
 import type { World } from './world.js'
@@ -82,17 +83,23 @@ export function startsSession(
 
     const answer = world.usage
 
-    if (e.breakdown !== undefined) {
-      if (world.refusals.breakdown !== undefined) {
-        return { deny: world.refusals.breakdown }
-      }
-
-      if (world.lag > 0) {
-        await world.clock.sleep(world.lag)
-      }
+    if (!answer) {
+      return { deny: 'no session bound' }
     }
 
-    return answer ? { value: answer } : { deny: 'no session bound' }
+    if (e.breakdown === undefined) {
+      return { value: plainOf(answer) }
+    }
+
+    if (world.refusals.breakdown !== undefined) {
+      return { deny: world.refusals.breakdown }
+    }
+
+    if (world.lag > 0) {
+      await world.clock.sleep(world.lag)
+    }
+
+    return { value: answer }
   })
 
   on('ui.log', ($, e) => {

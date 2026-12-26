@@ -100,39 +100,32 @@ describe('meter-of', () => {
   })
 
   test('a window of a million tokens measures the same way', () => {
-    const wide = { ...Fixtures.WINDOW, window: 1_000_000, limit: 1_000_000 }
-    const fill = { tokens: 500_000, percent: 50, isEstimate: false }
-
-    expect(Meter.meterOf(wide, fill, 20)).toEqual([
-      ...cells('used', 10),
-      ...cells('free', 9),
-      'reserve',
-    ])
+    expect(
+      Meter.meterOf(Fixtures.WIDE_WINDOW, Fixtures.fillAt(500_000), 20),
+    ).toEqual([...cells('used', 10), ...cells('free', 9), 'reserve'])
   })
 
-  test("a window capped below the model's spans the whole window, all past its threshold reserve", () => {
-    const capped = { ...Fixtures.WINDOW, window: 1_000_000, limit: 150_000 }
-    const fillAt = (tokens: number) => ({
-      tokens,
-      percent: 0,
-      isEstimate: false,
-    })
+  test("a compaction window under the model's is the whole meter, its reserve at its own end", () => {
+    const meterAt = (tokens: number) =>
+      Meter.meterOf(Fixtures.AUTO_WINDOW, Fixtures.fillAt(tokens), 20)
 
-    expect(Meter.meterOf(capped, fillAt(33_800), 20)).toEqual([
+    expect(meterAt(33_400)).toEqual([
+      'used',
       'partial',
-      'free',
-      ...cells('reserve', 18),
+      ...cells('free', 16),
+      ...cells('reserve', 2),
     ])
 
-    expect(Meter.meterOf(capped, fillAt(100_000), 20)).toEqual([
-      ...cells('used', 2),
-      ...cells('reserve', 18),
+    expect(meterAt(200_000)).toEqual([
+      ...cells('used', 10),
+      ...cells('free', 8),
+      ...cells('reserve', 2),
     ])
 
-    expect(Meter.meterOf(capped, fillAt(130_000), 20)).toEqual([
-      ...cells('used', 2),
+    expect(meterAt(367_000)).toEqual([
+      ...cells('used', 18),
       'partial',
-      ...cells('reserve', 17),
+      'reserve',
     ])
   })
 
