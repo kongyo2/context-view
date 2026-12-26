@@ -1,8 +1,8 @@
 {
   "name": "context-view",
   "displayName": "Context View",
-  "version": "0.5.0",
-  "description": "The context window as one row above the prompt, drawn the way Claude Code draws its own meters: the context's cells, the percentage used, the tokens over the window, and the tokens left before auto-compact. /context-view hides and shows it. With the awareness option on, Claude itself reads the same figures in a line after your prompts and its tool results, from the point you set, such as 200k tokens.",
+  "version": "0.6.0",
+  "description": "The context window as one row above the prompt, drawn the way Claude Code draws its own meters: the context's cells, the percentage used, the tokens over the window auto-compact runs at, and the tokens left before it. /context-view hides and shows it. With the awareness option on, Claude itself reads the same figures in a line with your prompts and after its tool results, from the point you set, such as 200k tokens.",
   "author": {
     "name": "kongyo2"
   },
@@ -18,7 +18,7 @@
     "awareness": {
       "type": "boolean",
       "title": "Tell Claude its context",
-      "description": "Claude itself reads a line with the tokens its context holds and how many are left before auto-compact, after your prompts and its tool results, from the point the options below set. Off by default.",
+      "description": "Claude itself reads a line with the tokens its context holds and how many are left before auto-compact, with your prompts and after its tool results, from the point the options below set. Off by default.",
       "default": false
     },
     "awarenessFrom": {
@@ -38,14 +38,14 @@
     "awarenessStep": {
       "type": "number",
       "title": "Tell again every (tokens)",
-      "description": "After a tool result, Claude is told again once its context has grown by this many tokens since it was last told, when the band changes colour, and after the context shrank, as after a compaction. 0 tells it after each tool result once the context has grown at all. After each prompt it is told every time.",
+      "description": "After a tool result, Claude is told again once its context has grown by this many tokens since it was last told, when the band changes colour, and after the context shrank, as after a compaction. 0 tells it after each tool result once the context has grown at all. With each prompt it is told every time.",
       "default": 20000,
       "min": 0
     },
     "awarenessAt": {
       "type": "string",
       "title": "Tell Claude after",
-      "description": "\"prompts-and-tool-results\" (default): after each prompt you send and after its tool results while it works. \"prompts\": after your prompts only. \"tool-results\": after its tool results only.",
+      "description": "\"prompts-and-tool-results\" (default): with each prompt you send and after its tool results while it works. \"prompts\": with your prompts only. \"tool-results\": after its tool results only.",
       "default": "prompts-and-tool-results",
       "options": ["prompts-and-tool-results", "prompts", "tool-results"]
     }

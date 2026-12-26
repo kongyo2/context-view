@@ -7,7 +7,6 @@ export type ContextViewWindow = {
 
 export type ContextViewFill = {
   tokens: number
-  percent: number
   isEstimate: boolean
   output?: number
 }

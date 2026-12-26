@@ -13,14 +13,19 @@ describe('note-text-of', () => {
     )
 
     expect(
-      Awareness.noteTextOf(Fixtures.WIDE_WINDOW, {
-        tokens: 450_000,
-        percent: 45,
-        isEstimate: false,
-      }),
+      Awareness.noteTextOf(Fixtures.WIDE_WINDOW, Fixtures.fillAt(450_000)),
     ).toBe(
       'context-view: your context holds 450k/1m tokens (45%); ' +
         '517k until auto-compact',
+    )
+  })
+
+  test('over the window auto-compact runs at, where that is smaller than the model', () => {
+    expect(
+      Awareness.noteTextOf(Fixtures.AUTO_WINDOW, Fixtures.fillAt(212_300)),
+    ).toBe(
+      'context-view: your context holds 212.3k/400k tokens (53%); ' +
+        '154.7k until auto-compact',
     )
   })
 

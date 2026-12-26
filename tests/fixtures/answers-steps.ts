@@ -5,9 +5,12 @@ export function answersSteps(
   tokens: () => number,
   output = 1,
   serverToolUses: () => readonly TurnStepServerToolUse[] = () => [],
+  landed: Promise<void> = Promise.resolve(),
 ): void {
   on('turn.step', async function* ($, e) {
     yield { kind: 'text', index: 0, text: 'ok' }
+
+    await landed
 
     const uses = serverToolUses()
 

@@ -279,30 +279,20 @@ describe('band', () => {
     await ui.unmount()
   })
 
-  test('a window capped below the model draws all past its threshold as reserve', async ($, on) => {
-    const capped = {
-      ...Fixtures.WINDOW,
-      window: 1_000_000,
-      limit: 150_000,
-    }
-
-    Fixtures.drawsBand(on, capped, {
-      tokens: 33_800,
-      percent: 3,
-      isEstimate: false,
-    })
+  test("a compaction window under the model's is the one the whole row counts against", async ($, on) => {
+    Fixtures.drawsBand(on, Fixtures.AUTO_WINDOW, Fixtures.fillAt(200_000))
 
     const ui = await $.ui.mount({ ...Fixtures.bandAt(), surface: 'terminal' })
 
     expect(Fixtures.tonesOf(await ui.findAll({ type: 'Text' }))).toEqual([
-      ['▱', 'permission'],
-      ['▱', 'dim'],
-      ['▰'.repeat(18), 'dim'],
-      ['3%', 'permission'],
+      ['▰'.repeat(10), 'permission'],
+      ['▱'.repeat(8), 'dim'],
+      ['▰'.repeat(2), 'dim'],
+      ['50%', 'permission'],
       [' · ', 'dim'],
-      ['33.8k/1m tokens', 'dim'],
+      ['200k/400k tokens', 'dim'],
       [' · ', 'dim'],
-      ['83.2k until auto-compact', 'dim'],
+      ['167k until auto-compact', 'dim'],
     ])
 
     await ui.unmount()

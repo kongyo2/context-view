@@ -15,10 +15,12 @@ export function windowOf(context: SessionContextUsage): ContextViewWindow {
     }
   }
 
-  const limit =
-    breakdown.rawMaxTokens > 0 ? breakdown.rawMaxTokens : context.window
-
   const isAutoCompact = breakdown.isAutoCompactEnabled
+
+  const limit =
+    isAutoCompact && breakdown.rawMaxTokens > 0
+      ? breakdown.rawMaxTokens
+      : context.window
 
   const rows = breakdown.categories
     .filter(row => row.kind === 'buffer')

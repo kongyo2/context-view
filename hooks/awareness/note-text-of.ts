@@ -1,6 +1,7 @@
 import type { ContextViewFill, ContextViewWindow } from '../../types'
 import Glyphs from '../glyphs'
 import Names from '../names'
+import Readings from '../readings'
 import Views from '../views'
 
 export function noteTextOf(
@@ -9,7 +10,8 @@ export function noteTextOf(
 ): string {
   const about = fill.isEstimate ? Glyphs.ESTIMATE_MARK : ''
   const used = Views.formatCount(fill.tokens)
-  const size = Views.formatCount(window.window)
+  const size = Views.formatCount(window.limit)
+  const percent = Readings.percentOf(fill.tokens, window.limit)
   const headroom = Views.headroomTextOf(window, fill)
 
   const left = window.isAutoCompact
@@ -19,6 +21,6 @@ export function noteTextOf(
   return (
     `${Names.NOTE_LEAD_TEXT} ${about}${used}/${size} ` +
     Names.TOKENS_TEXT +
-    ` (${about}${fill.percent}%); ${left}`
+    ` (${about}${percent}%); ${left}`
   )
 }

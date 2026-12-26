@@ -1,0 +1,1 @@
+export const AUTO_WINDOW_TOKENS = 400_000

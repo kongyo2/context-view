@@ -106,6 +106,10 @@ export function register(on: On, options: PluginOptions): void {
   })
 
   on('turn.step', async function* ($, e, next) {
+    if (e.agentId === undefined && e.index === 0) {
+      settle($)
+    }
+
     const result = yield* next(e)
 
     if (e.agentId !== undefined || !result.usage) {
@@ -304,20 +308,10 @@ async function follow($: EngineInterface, usage: TurnUsage): Promise<void> {
       await measure($)
     }
 
-    const measured = await read($, contextWindow)
-
-    if (!measured) {
-      return
-    }
-
     latest += 1
 
-    const tokens = Readings.tokensOf(usage)
-    const percent = Readings.percentOf(tokens, measured.window)
-
     await update($, contextFill, () => ({
-      tokens,
-      percent,
+      tokens: Readings.tokensOf(usage),
       isEstimate: false,
       output: usage.output_tokens,
     }))
@@ -341,8 +335,14 @@ function settle($: EngineInterface): void {
 }
 
 function recheckEvery($: EngineInterface): Timer | undefined {
+  let checks = 0
+
   try {
-    return $.clock.every(Limits.RECHECK_MS, () => void recheck($))
+    return $.clock.every(Limits.RECHECK_MS, () => {
+      checks += 1
+
+      void recheck($, checks % Limits.RECHECKS_PER_BREAKDOWN === 0)
+    })
   } catch (error) {
     $.ui.log(Names.readingFailedTextOf(messageOf(error)), { to: 'debug' })
 
@@ -388,9 +388,15 @@ async function noteFor(
   }
 }
 
-async function recheck($: EngineInterface): Promise<void> {
+async function recheck(
+  $: EngineInterface,
+  hasBreakdown: boolean,
+): Promise<void> {
   try {
-    const { context } = await $.session.usage()
+    const { context } = hasBreakdown
+      ? await usageOf($)
+      : await $.session.usage()
+
     const measured = await read($, contextWindow)
     const filled = await read($, contextFill)
 

@@ -33,6 +33,20 @@ describe('is-outdated', () => {
     expect(Readings.isOutdated(liveAt(84_100), null, null)).toBe(true)
   })
 
+  test('a compaction window, a reserve or a switch other than those held needs one, wherever a breakdown says', () => {
+    const isOutdatedBy = (options: Parameters<typeof Fixtures.usageOf>[1]) =>
+      Readings.isOutdated(
+        Fixtures.usageOf(84_100, options).context,
+        Fixtures.WINDOW,
+        Fixtures.fillAt(84_100),
+      )
+
+    expect(isOutdatedBy({}), 'the same window').toBe(false)
+    expect(isOutdatedBy({ limit: 150_000 }), 'another limit').toBe(true)
+    expect(isOutdatedBy({ isEnforced: false }), 'no reserve').toBe(true)
+    expect(isOutdatedBy({ isAutoCompact: false }), 'turned off').toBe(true)
+  })
+
   test("a response's figure where the band holds another, an estimate, or none needs one", () => {
     expect(
       Readings.isOutdated(

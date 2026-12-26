@@ -27,16 +27,31 @@ describe('window-of', () => {
     ).toEqual(Fixtures.MANUAL_WINDOW)
   })
 
-  test('a capped compaction window is the limit', () => {
+  test('a compaction window under the model is the limit', () => {
     expect(
       Readings.windowOf(
-        Fixtures.usageOf(84_100, { window: 1_000_000, limit: 150_000 }).context,
+        Fixtures.usageOf(84_100, {
+          window: Fixtures.WIDE_WINDOW_TOKENS,
+          limit: Fixtures.AUTO_WINDOW_TOKENS,
+        }).context,
+      ),
+    ).toEqual(Fixtures.AUTO_WINDOW)
+  })
+
+  test("with auto-compact off the limit is the model's window, whatever window is set: Claude Code sends requests up to its end", () => {
+    expect(
+      Readings.windowOf(
+        Fixtures.usageOf(190_000, {
+          isAutoCompact: false,
+          window: Fixtures.WIDE_WINDOW_TOKENS,
+          limit: 200_000,
+        }).context,
       ),
     ).toEqual({
       window: 1_000_000,
-      limit: 150_000,
-      buffer: 33_000,
-      isAutoCompact: true,
+      limit: 1_000_000,
+      buffer: 23_000,
+      isAutoCompact: false,
     })
   })
 
